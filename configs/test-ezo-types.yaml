@@ -83,6 +83,22 @@ sensor:
       name: "pH Temperature Compensation"
       web_server:
         sorting_group_id: ph_circuit
+    on_slope:
+      - logger.log:
+          format: "[PH] Slope: %s mV/pH"
+          args: ['x.c_str()']
+    acid_slope_quality:
+      name: "pH Acid Slope Quality"
+      web_server:
+        sorting_group_id: ph_circuit
+    alkaline_slope_quality:
+      name: "pH Alkaline Slope Quality"
+      web_server:
+        sorting_group_id: ph_circuit
+    asymmetry_potential:
+      name: "pH Asymmetry Potential"
+      web_server:
+        sorting_group_id: ph_circuit
 
   - platform: ezo_types
     type: ec
@@ -118,6 +134,10 @@ sensor:
         sorting_group_id: ec_circuit
     temperature_compensation:
       name: "EC Temperature Compensation"
+      web_server:
+        sorting_group_id: ec_circuit
+    tds_conversion_factor:
+      name: "TDS Conversion Factor"
       web_server:
         sorting_group_id: ec_circuit
 
@@ -306,6 +326,8 @@ button:
       sorting_group_id: ec_circuit
     on_press:
       - lambda: 'id(ec_sensor).set_t(25.0);'
+
+number:
 
 switch:
   # === Temperature Compensation Control ===

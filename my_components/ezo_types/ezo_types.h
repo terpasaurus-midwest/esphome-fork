@@ -3,6 +3,7 @@
 #include "esphome/core/component.h"
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/text_sensor/text_sensor.h"
+#include "esphome/components/number/number.h"
 #include "esphome/components/ezo/ezo.h"
 #include <string>
 #include <vector>
@@ -28,7 +29,11 @@ class EZOSensor : public ezo::EZOSensor {
 
   // Switch control methods
   void set_temp_compensation_enabled(bool enabled) { temp_compensation_enabled_ = enabled; }
-  void set_calibration_mode_enabled(bool enabled) { calibration_mode_enabled_ = enabled; }
+  void set_calibration_mode_enabled(bool enabled) {
+    calibration_mode_enabled_ = enabled;
+    // Set update interval: 1s for calibration, 5s for normal operation
+    this->set_update_interval(enabled ? 1000 : 5000);
+  }
 
  protected:
   void dump_config_base_(const char *sensor_type);
@@ -50,6 +55,7 @@ class EZOSensor : public ezo::EZOSensor {
 
 class PHSensor : public EZOSensor {
  public:
+  void setup() override;
   void update() override;
   void dump_config() override;
 
@@ -57,11 +63,25 @@ class PHSensor : public EZOSensor {
     temperature_compensation_sensor_ = temperature_compensation_sensor;
   }
 
+  void set_acid_slope_quality_sensor(sensor::Sensor *acid_slope_quality_sensor) {
+    acid_slope_quality_sensor_ = acid_slope_quality_sensor;
+  }
+  void set_alkaline_slope_quality_sensor(sensor::Sensor *alkaline_slope_quality_sensor) {
+    alkaline_slope_quality_sensor_ = alkaline_slope_quality_sensor;
+  }
+  void set_asymmetry_potential_sensor(sensor::Sensor *asymmetry_potential_sensor) {
+    asymmetry_potential_sensor_ = asymmetry_potential_sensor;
+  }
+
  protected:
   void handle_custom_response_(const std::string &response) override;
   void parse_temperature_compensation_response_(const std::string &response);
+  void parse_slope_response_(const std::string &response);
 
   sensor::Sensor *temperature_compensation_sensor_{nullptr};
+  sensor::Sensor *acid_slope_quality_sensor_{nullptr};
+  sensor::Sensor *alkaline_slope_quality_sensor_{nullptr};
+  sensor::Sensor *asymmetry_potential_sensor_{nullptr};
 };
 
 class ECSensor : public EZOSensor {
@@ -95,17 +115,23 @@ class ECSensor : public EZOSensor {
     temperature_compensation_sensor_ = temperature_compensation_sensor;
   }
 
+  void set_tds_conversion_factor_number(number::Number *tds_conversion_factor_number) {
+    tds_conversion_factor_number_ = tds_conversion_factor_number;
+  }
+
  protected:
   void handle_custom_response_(const std::string &response) override;
   void parse_cell_constant_response_(const std::string &response);
   void parse_output_params_response_(const std::string &response);
   void parse_multi_value_response_(const std::string &response);
   void parse_temperature_compensation_response_(const std::string &response);
+  void parse_tds_conversion_factor_response_(const std::string &response);
 
   sensor::Sensor *tds_sensor_{nullptr};
   sensor::Sensor *salinity_sensor_{nullptr};
   sensor::Sensor *relative_density_sensor_{nullptr};
   sensor::Sensor *temperature_compensation_sensor_{nullptr};
+  number::Number *tds_conversion_factor_number_{nullptr};
 
   bool output_ec_enabled_{true};
   bool output_tds_enabled_{false};
@@ -158,6 +184,16 @@ class ORPSensor : public EZOSensor {
   void parse_extended_scale_response_(const std::string &response);
 
   CallbackManager<void(bool)> extended_scale_callback_{};
+};
+
+class TDSConversionFactorNumber : public number::Number, public Component {
+ public:
+  void set_ec_sensor(ECSensor *ec_sensor);
+
+ protected:
+  void control(float value) override;
+
+  ECSensor *ec_sensor_{nullptr};
 };
 
 }  // namespace ezo_types

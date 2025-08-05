@@ -126,6 +126,13 @@ void EZOSensor::parse_device_information_response_(const std::string &response) 
 
 void EZOSensor::factory_reset() { this->send_custom("Factory"); }
 
+void PHSensor::setup() {
+  EZOSensor::setup();
+
+  // Add slope callback to parse and update individual sensors
+  this->add_slope_callback([this](std::string slope_str) { this->parse_slope_response_(slope_str); });
+}
+
 void PHSensor::update() {
   // Call parent update first
   EZOSensor::update();
@@ -134,9 +141,28 @@ void PHSensor::update() {
   if (this->temperature_compensation_sensor_) {
     this->send_custom("T,?");
   }
+
+  // Query slope periodically (every 10th update) if slope sensors are configured
+  static uint8_t slope_counter = 0;
+  if ((this->acid_slope_quality_sensor_ || this->alkaline_slope_quality_sensor_ || this->asymmetry_potential_sensor_) &&
+      ++slope_counter >= 10) {
+    slope_counter = 0;
+    this->get_slope();
+  }
 }
 
-void PHSensor::dump_config() { this->dump_config_base_("pH"); }
+void PHSensor::dump_config() {
+  this->dump_config_base_("pH");
+  if (this->acid_slope_quality_sensor_) {
+    LOG_SENSOR("", "Acid Slope Quality", this->acid_slope_quality_sensor_);
+  }
+  if (this->alkaline_slope_quality_sensor_) {
+    LOG_SENSOR("", "Alkaline Slope Quality", this->alkaline_slope_quality_sensor_);
+  }
+  if (this->asymmetry_potential_sensor_) {
+    LOG_SENSOR("", "Asymmetry Potential", this->asymmetry_potential_sensor_);
+  }
+}
 
 void PHSensor::handle_custom_response_(const std::string &response) {
   ESP_LOGI(TAG, "[PH] Custom response: '%s'", response.c_str());
@@ -150,6 +176,9 @@ void PHSensor::handle_custom_response_(const std::string &response) {
 
   // Try common responses first
   this->handle_common_responses_(response);
+
+  // Let the base EZO class handle other responses (like slope, calibration, etc.)
+  // This ensures we don't block the built-in EZO functionality
 }
 
 void PHSensor::parse_temperature_compensation_response_(const std::string &response) {
@@ -161,6 +190,43 @@ void PHSensor::parse_temperature_compensation_response_(const std::string &respo
     this->temperature_compensation_sensor_->publish_state(temperature);
   }
   ESP_LOGI(TAG, "[PH] Temperature Compensation: %.2f°C", temperature);
+}
+
+void PHSensor::parse_slope_response_(const std::string &response) {
+  // Parse slope response format: "acid_slope,alkaline_slope,asymmetry_potential"
+  // Example: "99.7,100.3,-0.89"
+
+  std::vector<std::string> values;
+  std::string current = response;
+  size_t pos = 0;
+
+  // Split by comma
+  while ((pos = current.find(',')) != std::string::npos) {
+    values.push_back(current.substr(0, pos));
+    current.erase(0, pos + 1);
+  }
+  values.push_back(current);  // Last value
+
+  if (values.size() >= 3) {
+    float acid_slope = parse_number<float>(values[0]).value_or(0.0f);
+    float alkaline_slope = parse_number<float>(values[1]).value_or(0.0f);
+    float asymmetry_potential = parse_number<float>(values[2]).value_or(0.0f);
+
+    if (this->acid_slope_quality_sensor_) {
+      this->acid_slope_quality_sensor_->publish_state(acid_slope);
+    }
+    if (this->alkaline_slope_quality_sensor_) {
+      this->alkaline_slope_quality_sensor_->publish_state(alkaline_slope);
+    }
+    if (this->asymmetry_potential_sensor_) {
+      this->asymmetry_potential_sensor_->publish_state(asymmetry_potential);
+    }
+
+    ESP_LOGI(TAG, "[PH] Slope Quality - Acid: %.1f%%, Alkaline: %.1f%%, Asymmetry: %.2f mV", acid_slope, alkaline_slope,
+             asymmetry_potential);
+  } else {
+    ESP_LOGW(TAG, "[PH] Invalid slope response format: %s", response.c_str());
+  }
 }
 
 void ECSensor::setup() {
@@ -201,6 +267,11 @@ void ECSensor::setup() {
 
   // Query current output parameters to verify configuration
   this->send_custom("O,?");
+
+  // Query TDS conversion factor to initialize number entity
+  if (this->tds_conversion_factor_number_) {
+    this->send_custom("TDS,?");
+  }
 }
 
 void ECSensor::update() {
@@ -210,6 +281,13 @@ void ECSensor::update() {
   // Send temperature compensation query if sensor is configured
   if (this->temperature_compensation_sensor_) {
     this->send_custom("T,?");
+  }
+
+  // Query TDS conversion factor periodically (every 10th update)
+  static uint8_t tds_cf_counter = 0;
+  if (this->tds_conversion_factor_number_ && ++tds_cf_counter >= 10) {
+    tds_cf_counter = 0;
+    this->send_custom("TDS,?");
   }
 
   // Send read command as custom command to get multi-value response
@@ -227,6 +305,9 @@ void ECSensor::dump_config() {
   }
   if (this->relative_density_sensor_) {
     LOG_SENSOR("", "Relative Density", this->relative_density_sensor_);
+  }
+  if (this->tds_conversion_factor_number_) {
+    LOG_NUMBER("", "TDS Conversion Factor", this->tds_conversion_factor_number_);
   }
 }
 
@@ -265,6 +346,12 @@ void ECSensor::handle_custom_response_(const std::string &response) {
   const std::string output_prefix = "?O,";
   if (response.rfind(output_prefix, 0) == 0) {
     this->parse_output_params_response_(response);
+    return;
+  }
+  // Handle TDS conversion factor response "?TDS,0.54"
+  const std::string tds_cf_prefix = "?TDS,";
+  if (response.rfind(tds_cf_prefix, 0) == 0) {
+    this->parse_tds_conversion_factor_response_(response);
     return;
   }
 
@@ -451,6 +538,29 @@ void ECSensor::parse_temperature_compensation_response_(const std::string &respo
     this->temperature_compensation_sensor_->publish_state(temperature);
   }
   ESP_LOGI(TAG, "[EC] Temperature Compensation: %.2f°C", temperature);
+}
+
+void ECSensor::parse_tds_conversion_factor_response_(const std::string &response) {
+  const std::string tds_cf_prefix = "?TDS,";
+  std::string cf_str = response.substr(tds_cf_prefix.size());
+  float conversion_factor = parse_number<float>(cf_str).value_or(0.54f);
+
+  if (this->tds_conversion_factor_number_) {
+    this->tds_conversion_factor_number_->publish_state(conversion_factor);
+  }
+  ESP_LOGI(TAG, "[EC] TDS Conversion Factor: %.2f", conversion_factor);
+}
+
+void TDSConversionFactorNumber::set_ec_sensor(ECSensor *ec_sensor) { ec_sensor_ = ec_sensor; }
+
+void TDSConversionFactorNumber::control(float value) {
+  if (ec_sensor_) {
+    char command[16];
+    snprintf(command, sizeof(command), "TDS,%.2f", value);
+    ec_sensor_->send_custom(command);
+    publish_state(value);
+    ESP_LOGI(TAG, "[TDS CF] Set conversion factor to %.2f", value);
+  }
 }
 
 }  // namespace ezo_types
