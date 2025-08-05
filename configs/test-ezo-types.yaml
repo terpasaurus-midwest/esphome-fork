@@ -337,6 +337,7 @@ switch:
     web_server:
       sorting_group_id: ph_circuit
     optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
     turn_on_action:
       - lambda: |-
           id(ph_sensor).set_temp_compensation_enabled(true);
@@ -353,6 +354,7 @@ switch:
     web_server:
       sorting_group_id: ec_circuit
     optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
     turn_on_action:
       - lambda: |-
           id(ec_sensor).set_temp_compensation_enabled(true);
