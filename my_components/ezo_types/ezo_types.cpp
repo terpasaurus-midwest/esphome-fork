@@ -16,11 +16,19 @@ void EZOSensor::setup() {
   this->add_device_infomation_callback(
       [this](std::string response) { this->parse_device_information_response_(response); });
 
-  this->send_custom("STATUS");
-  this->get_device_information();
+  // Only send initial commands if circuit is powered
+  if (this->is_circuit_powered_()) {
+    this->send_custom("STATUS");
+    this->get_device_information();
+  }
 }
 
 void EZOSensor::update() {
+  // Only send commands if circuit is powered
+  if (!this->is_circuit_powered_()) {
+    return;
+  }
+
   ezo::EZOSensor::update();
 
   // Send STATUS command periodically to update voltage and reset reason (only if sensors configured)
@@ -560,6 +568,21 @@ void TDSConversionFactorNumber::control(float value) {
     ec_sensor_->send_custom(command);
     publish_state(value);
     ESP_LOGI(TAG, "[TDS CF] Set conversion factor to %.2f", value);
+  }
+}
+
+bool EZOSensor::is_circuit_powered_() const {
+  if (this->power_control_switch_ != nullptr) {
+    return this->power_control_switch_->state;
+  }
+  // If no power control switch is configured, assume powered
+  return true;
+}
+
+void EZOSensor::reinitialize() {
+  if (this->is_circuit_powered_()) {
+    this->send_custom("STATUS");
+    this->get_device_information();
   }
 }
 

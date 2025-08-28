@@ -4,6 +4,7 @@
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/components/number/number.h"
+#include "esphome/components/switch/switch.h"
 #include "esphome/components/ezo/ezo.h"
 #include <string>
 #include <vector>
@@ -23,6 +24,7 @@ class EZOSensor : public ezo::EZOSensor {
   void set_firmware_version_sensor(text_sensor::TextSensor *firmware_version_sensor) {
     firmware_version_sensor_ = firmware_version_sensor;
   }
+  void set_power_control_switch(switch_::Switch *power_switch) { power_control_switch_ = power_switch; }
 
   // Calibration methods
   void factory_reset();
@@ -43,10 +45,13 @@ class EZOSensor : public ezo::EZOSensor {
   void parse_device_information_response_(const std::string &response);
 
   virtual void handle_custom_response_(const std::string &response) = 0;
+  bool is_circuit_powered_() const;
+  void reinitialize();
 
   sensor::Sensor *voltage_sensor_{nullptr};
   text_sensor::TextSensor *reset_reason_sensor_{nullptr};
   text_sensor::TextSensor *firmware_version_sensor_{nullptr};
+  switch_::Switch *power_control_switch_{nullptr};
 
   // Switch control state
   bool temp_compensation_enabled_{false};

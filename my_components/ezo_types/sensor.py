@@ -1,6 +1,6 @@
 from esphome import automation
 import esphome.codegen as cg
-from esphome.components import i2c, number, sensor, text_sensor
+from esphome.components import i2c, number, sensor, switch, text_sensor
 from esphome.components.ezo import CONF_ON_SLOPE, EZOSensor, SlopeTrigger
 import esphome.config_validation as cv
 from esphome.const import (
@@ -24,6 +24,7 @@ CODEOWNERS = ["@dephekt"]
 DEPENDENCIES = ["i2c", "ezo"]
 
 CONF_TYPE = "type"
+CONF_POWER_CONTROL_SWITCH = "power_control_switch"
 CONF_RESET_REASON = "reset_reason"
 CONF_FIRMWARE_VERSION = "firmware_version"
 CONF_TEMPERATURE_COMPENSATION = "temperature_compensation"
@@ -128,6 +129,7 @@ CONFIG_SCHEMA = cv.typed_schema(
         )
         .extend(
             {
+                cv.Optional(CONF_POWER_CONTROL_SWITCH): cv.use_id(switch.Switch),
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
@@ -161,6 +163,7 @@ CONFIG_SCHEMA = cv.typed_schema(
         )
         .extend(
             {
+                cv.Optional(CONF_POWER_CONTROL_SWITCH): cv.use_id(switch.Switch),
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
@@ -201,6 +204,7 @@ CONFIG_SCHEMA = cv.typed_schema(
         )
         .extend(
             {
+                cv.Optional(CONF_POWER_CONTROL_SWITCH): cv.use_id(switch.Switch),
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
@@ -218,6 +222,7 @@ CONFIG_SCHEMA = cv.typed_schema(
         )
         .extend(
             {
+                cv.Optional(CONF_POWER_CONTROL_SWITCH): cv.use_id(switch.Switch),
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
@@ -255,6 +260,10 @@ async def setup_atlas_sensor_base(var, config):
             temperature_compensation_config
         )
         cg.add(var.set_temperature_compensation_sensor(temperature_compensation_sensor))
+
+    if power_control_switch_config := config.get(CONF_POWER_CONTROL_SWITCH):
+        power_switch = await cg.get_variable(power_control_switch_config)
+        cg.add(var.set_power_control_switch(power_switch))
 
 
 async def to_code(config):

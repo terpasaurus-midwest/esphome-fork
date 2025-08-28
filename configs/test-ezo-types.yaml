@@ -65,6 +65,7 @@ sensor:
     address: 99
     update_interval: 5s
     accuracy_decimals: 3
+    power_control_switch: ph_enable
     web_server:
       sorting_group_id: ph_circuit
     voltage:
@@ -106,6 +107,7 @@ sensor:
     name: "EC"
     address: 100
     update_interval: 5s
+    power_control_switch: ec_enable
     web_server:
       sorting_group_id: ec_circuit
     voltage:
@@ -147,6 +149,7 @@ sensor:
     name: "Temperature"
     address: 102
     update_interval: 5s
+    power_control_switch: rtd_enable
     web_server:
       sorting_group_id: rtd_circuit
     voltage:
@@ -161,16 +164,6 @@ sensor:
       name: "RTD Firmware Version"
       web_server:
         sorting_group_id: rtd_circuit
-    on_value:
-      then:
-        - lambda: |-
-            // Only send temp compensation if enabled and not in calibration mode
-            if (id(ph_temp_comp_switch).state && !id(ph_cal_mode_switch).state) {
-              id(ph_sensor).set_t(x);
-            }
-            if (id(ec_temp_comp_switch).state && !id(ec_cal_mode_switch).state) {
-              id(ec_sensor).set_t(x);
-            }
 
   - platform: ezo_types
     type: orp
@@ -178,6 +171,7 @@ sensor:
     name: "ORP"
     address: 98
     update_interval: 5s
+    power_control_switch: orp_enable
     web_server:
       sorting_group_id: orp_circuit
     voltage:
@@ -312,84 +306,55 @@ button:
     on_press:
       - lambda: 'id(orp_sensor).clear_calibration();'
 
-  # === Temperature Compensation Reset ===
-  - platform: template
-    name: "pH Reset Temp Compensation"
-    web_server:
-      sorting_group_id: ph_circuit
-    on_press:
-      - lambda: 'id(ph_sensor).set_t(25.0);'
-
-  - platform: template
-    name: "EC Reset Temp Compensation"
-    web_server:
-      sorting_group_id: ec_circuit
-    on_press:
-      - lambda: 'id(ec_sensor).set_t(25.0);'
-
 number:
 
 switch:
-  # === Temperature Compensation Control ===
-  - platform: template
-    name: "pH Temp Compensation"
-    id: ph_temp_comp_switch
+  # === Circuit Power Control ===
+  # Truth table for enable pins of sensor ports
+  # +--------+--------+--------+----------------+
+  # | Sensor | GPIO   | State  | Sensor Power   |
+  # +--------+--------+--------+----------------+
+  # | pH     | GPIO12 | LOW    | ON             |
+  # | EC     | GPIO27 | LOW    | ON             |
+  # | ORP    | GPIO33 | LOW    | ON             |
+  # | RTD    | GPIO15 | HIGH   | ON             |
+  # +--------+--------+--------+----------------+
+  - platform: gpio
+    pin:
+      number: GPIO12
+      inverted: true
+    name: "Enable pH Circuit"
+    id: ph_enable
     web_server:
       sorting_group_id: ph_circuit
-    optimistic: true
-    restore_mode: RESTORE_DEFAULT_OFF
-    turn_on_action:
-      - lambda: |-
-          id(ph_sensor).set_temp_compensation_enabled(true);
-          // Immediately apply current RTD temperature
-          if (!std::isnan(id(rtd_sensor).state)) {
-            id(ph_sensor).set_t(id(rtd_sensor).state);
-          }
-    turn_off_action:
-      - lambda: 'id(ph_sensor).set_temp_compensation_enabled(false);'
+    restore_mode: RESTORE_DEFAULT_ON
 
-  - platform: template
-    name: "EC Temp Compensation"
-    id: ec_temp_comp_switch
+  - platform: gpio
+    pin:
+      number: GPIO27
+      inverted: true
+    name: "Enable EC Circuit"
+    id: ec_enable
     web_server:
       sorting_group_id: ec_circuit
-    optimistic: true
-    restore_mode: RESTORE_DEFAULT_OFF
-    turn_on_action:
-      - lambda: |-
-          id(ec_sensor).set_temp_compensation_enabled(true);
-          // Immediately apply current RTD temperature
-          if (!std::isnan(id(rtd_sensor).state)) {
-            id(ec_sensor).set_t(id(rtd_sensor).state);
-          }
-    turn_off_action:
-      - lambda: 'id(ec_sensor).set_temp_compensation_enabled(false);'
+    restore_mode: RESTORE_DEFAULT_ON
 
-  # === Calibration Mode Control ===
-  - platform: template
-    name: "pH Calibration Mode"
-    id: ph_cal_mode_switch
+  - platform: gpio
+    pin:
+      number: GPIO33
+      inverted: true
+    name: "Enable ORP Circuit"
+    id: orp_enable
     web_server:
-      sorting_group_id: ph_circuit
-    optimistic: true
-    turn_on_action:
-      - lambda: |-
-          id(ph_sensor).set_calibration_mode_enabled(true);
-          // Set temperature to 25.0°C for calibration
-          id(ph_sensor).set_t(25.0);
-    turn_off_action:
-      - lambda: 'id(ph_sensor).set_calibration_mode_enabled(false);'
+      sorting_group_id: orp_circuit
+    restore_mode: RESTORE_DEFAULT_ON
 
-  - platform: template
-    name: "EC Calibration Mode"
-    id: ec_cal_mode_switch
+  - platform: gpio
+    pin:
+      number: GPIO15
+      inverted: false
+    name: "Enable RTD Circuit"
+    id: rtd_enable
     web_server:
-      sorting_group_id: ec_circuit
-    optimistic: true
-    turn_on_action:
-      - lambda: |-
-          id(ec_sensor).set_calibration_mode_enabled(true);
-          // Set temperature to 25.0°C for calibration
-          id(ec_sensor).set_t(25.0);
-    turn_off_action:
-      - lambda: 'id(ec_sensor).set_calibration_mode_enabled(false);'
+      sorting_group_id: rtd_circuit
+    restore_mode: RESTORE_DEFAULT_ON
