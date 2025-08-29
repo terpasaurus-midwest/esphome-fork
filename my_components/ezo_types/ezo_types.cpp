@@ -228,9 +228,20 @@ void PHSensor::setup() {
 
   // Add slope callback to parse and update individual sensors
   this->add_slope_callback([this](std::string slope_str) { this->parse_slope_response_(slope_str); });
+
+  // Also query slope on setup to populate sensors faster
+  if (this->is_circuit_powered_() &&
+      (this->acid_slope_quality_sensor_ || this->alkaline_slope_quality_sensor_ || this->asymmetry_potential_sensor_)) {
+    this->get_slope();
+  }
 }
 
 void PHSensor::update() {
+  // Abort if circuit is not powered
+  if (!this->is_circuit_powered_()) {
+    return;
+  }
+
   // Call parent update first
   EZOSensor::update();
 
