@@ -14,6 +14,7 @@ namespace ezo_types {
 
 // Forward declarations
 class RTDSensor;
+class CellConstantSelect;
 
 class EZOSensor : public ezo::EZOSensor {
  public:
@@ -147,6 +148,10 @@ class ECSensor : public EZOSensor {
   void set_temperature_compensation_sensor(sensor::Sensor *temperature_compensation_sensor) {
     this->temperature_compensation_sensor_ = temperature_compensation_sensor;
   }
+  void set_cell_constant_select(CellConstantSelect *cell_constant_select) {
+    this->cell_constant_select_ = cell_constant_select;
+  }
+  void set_cell_constant(const std::string &value);
   // EC-specific calibration methods
   void set_calibration_point_dry();
 
@@ -157,6 +162,7 @@ class ECSensor : public EZOSensor {
 
   CallbackManager<void(float)> cell_constant_callback_{};
   sensor::Sensor *temperature_compensation_sensor_{nullptr};
+  CellConstantSelect *cell_constant_select_{nullptr};
 };
 
 class RTDSensor : public EZOSensor {

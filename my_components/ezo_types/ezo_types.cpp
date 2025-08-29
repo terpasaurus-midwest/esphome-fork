@@ -1,4 +1,5 @@
 #include "ezo_types.h"
+#include "select.h"
 #include "esphome/core/log.h"
 #include "esphome/core/helpers.h"
 
@@ -351,6 +352,9 @@ void PHSensor::parse_slope_response_(const std::string &response) {
 
 void ECSensor::setup() {
   EZOSensor::setup();  // Call parent setup - handles all standard EZO functionality
+  if (this->is_circuit_powered_()) {
+    this->add_command_("K,?", ezo::EzoCommandType::EZO_CUSTOM, 600);
+  }
 }
 
 void ECSensor::update() {
@@ -371,6 +375,12 @@ void ECSensor::dump_config() {
 }
 
 void ECSensor::set_calibration_point_dry() { this->add_command_("Cal,dry", ezo::EzoCommandType::EZO_CUSTOM, 600); }
+
+void ECSensor::set_cell_constant(const std::string &value) {
+  char command[16];
+  snprintf(command, sizeof(command), "K,%s", value.c_str());
+  this->add_command_(command, ezo::EzoCommandType::EZO_CUSTOM, 300);
+}
 
 void ECSensor::handle_custom_response_(const std::string &response) {
   ESP_LOGI(TAG, "[EC] Custom response: '%s'", response.c_str());
@@ -419,10 +429,10 @@ void ECSensor::parse_temperature_compensation_response_(const std::string &respo
 void ECSensor::parse_cell_constant_response_(const std::string &response) {
   const std::string k_prefix = "?K,";
   std::string cell_constant_str = response.substr(k_prefix.size());
-  float cell_constant = parse_number<float>(cell_constant_str).value_or(1.0f);
-
-  this->cell_constant_callback_.call(cell_constant);
-  ESP_LOGI(TAG, "[EC] Cell Constant: %.2f", cell_constant);
+  if (this->cell_constant_select_) {
+    this->cell_constant_select_->publish_state(cell_constant_str);
+  }
+  ESP_LOGI(TAG, "[EC] Cell Constant: %s", cell_constant_str.c_str());
 }
 
 void RTDSensor::setup() {

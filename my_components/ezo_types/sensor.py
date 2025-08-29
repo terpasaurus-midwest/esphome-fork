@@ -1,6 +1,6 @@
 from esphome import automation
 import esphome.codegen as cg
-from esphome.components import i2c, number, sensor, switch, text_sensor
+from esphome.components import i2c, number, select, sensor, switch, text_sensor
 from esphome.components.ezo import CONF_ON_SLOPE, EZOSensor, SlopeTrigger
 import esphome.config_validation as cv
 from esphome.const import (
@@ -20,8 +20,10 @@ from esphome.const import (
     UNIT_VOLT,
 )
 
+from .select import CONF_CELL_CONSTANT, _cell_constant_select_schema
+
 CODEOWNERS = ["@dephekt"]
-DEPENDENCIES = ["i2c", "ezo"]
+DEPENDENCIES = ["i2c", "ezo", "select"]
 
 CONF_TYPE = "type"
 CONF_POWER_CONTROL_SWITCH = "power_control_switch"
@@ -217,6 +219,7 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(
                     CONF_TEMPERATURE_COMPENSATION
                 ): _temperature_compensation_sensor_schema(),
+                cv.Optional(CONF_CELL_CONSTANT): _cell_constant_select_schema(),
             }
         )
         .extend(cv.polling_component_schema("60s"))
@@ -364,7 +367,14 @@ async def to_code(config):
             cg.add(var.set_asymmetry_potential_sensor(asymmetry_potential_sensor))
 
     elif sensor_type == "ec":
-        pass
+        if cell_constant_config := config.get(CONF_CELL_CONSTANT):
+            cell_constant_select = await select.new_select(
+                cell_constant_config,
+                options=["0.1", "1.0", "10.0"],
+            )
+            await cg.register_component(cell_constant_select, cell_constant_config)
+            cg.add(var.set_cell_constant_select(cell_constant_select))
+            cg.add(cell_constant_select.set_ec_sensor(var))
 
     elif sensor_type == "rtd":
         pass
