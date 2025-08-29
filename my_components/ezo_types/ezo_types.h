@@ -66,7 +66,7 @@ class EZOSensor : public ezo::EZOSensor {
 
   virtual void handle_custom_response_(const std::string &response) = 0;
   bool is_circuit_powered_() const;
-  void reinitialize();
+  virtual void reinitialize();
   void update_diagnostic_sensors_();
   void send_compensated_read_();
 
@@ -110,6 +110,7 @@ class PHSensor : public EZOSensor {
   void setup() override;
   void update() override;
   void dump_config() override;
+  void reinitialize() override;
 
   void set_temperature_compensation_sensor(sensor::Sensor *temperature_compensation_sensor) {
     temperature_compensation_sensor_ = temperature_compensation_sensor;
@@ -152,6 +153,7 @@ class ECSensor : public EZOSensor {
     this->cell_constant_select_ = cell_constant_select;
   }
   void set_cell_constant(const std::string &value);
+  void request_cell_constant_query();
   // EC-specific calibration methods
   void set_calibration_point_dry();
 

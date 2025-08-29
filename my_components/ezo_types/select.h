@@ -11,6 +11,8 @@ class ECSensor;
 
 class CellConstantSelect : public select::Select, public Component {
  public:
+  void setup() override;
+  void dump_config() override;
   void set_ec_sensor(ECSensor *ec_sensor);
 
  protected:

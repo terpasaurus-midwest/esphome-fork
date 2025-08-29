@@ -285,6 +285,18 @@ void PHSensor::dump_config() {
   }
 }
 
+void PHSensor::reinitialize() {
+  // Call parent reinitialize first
+  EZOSensor::reinitialize();
+
+  // Also query slope immediately after power-on if slope sensors are configured
+  if (this->is_circuit_powered_() &&
+      (this->acid_slope_quality_sensor_ || this->alkaline_slope_quality_sensor_ || this->asymmetry_potential_sensor_)) {
+    this->get_slope();
+    ESP_LOGI(TAG, "[PH] Requesting slope data after power-on");
+  }
+}
+
 void PHSensor::handle_custom_response_(const std::string &response) {
   ESP_LOGI(TAG, "[PH] Custom response: '%s'", response.c_str());
 
@@ -352,9 +364,7 @@ void PHSensor::parse_slope_response_(const std::string &response) {
 
 void ECSensor::setup() {
   EZOSensor::setup();  // Call parent setup - handles all standard EZO functionality
-  if (this->is_circuit_powered_()) {
-    this->add_command_("K,?", ezo::EzoCommandType::EZO_CUSTOM, 600);
-  }
+  // Cell constant query will be requested by the select component's setup() method
 }
 
 void ECSensor::update() {
@@ -365,12 +375,22 @@ void ECSensor::update() {
   if (this->temperature_compensation_sensor_) {
     this->send_custom("T,?");
   }
+
+  // Query cell constant periodically (every 10th update) if select is configured
+  static uint8_t cell_constant_counter = 0;
+  if (this->cell_constant_select_ && ++cell_constant_counter >= 10) {
+    cell_constant_counter = 0;
+    this->request_cell_constant_query();
+  }
 }
 
 void ECSensor::dump_config() {
   this->dump_config_base_("EC");
   if (this->temperature_compensation_sensor_) {
     LOG_SENSOR("", "Temperature Compensation", this->temperature_compensation_sensor_);
+  }
+  if (this->cell_constant_select_) {
+    LOG_SELECT("", "Cell Constant", this->cell_constant_select_);
   }
 }
 
@@ -380,6 +400,13 @@ void ECSensor::set_cell_constant(const std::string &value) {
   char command[16];
   snprintf(command, sizeof(command), "K,%s", value.c_str());
   this->add_command_(command, ezo::EzoCommandType::EZO_CUSTOM, 300);
+}
+
+void ECSensor::request_cell_constant_query() {
+  if (this->is_circuit_powered_()) {
+    this->send_custom("K,?");
+    ESP_LOGD(TAG, "[EC] Requesting cell constant");
+  }
 }
 
 void ECSensor::handle_custom_response_(const std::string &response) {
@@ -429,10 +456,25 @@ void ECSensor::parse_temperature_compensation_response_(const std::string &respo
 void ECSensor::parse_cell_constant_response_(const std::string &response) {
   const std::string k_prefix = "?K,";
   std::string cell_constant_str = response.substr(k_prefix.size());
-  if (this->cell_constant_select_) {
-    this->cell_constant_select_->publish_state(cell_constant_str);
+
+  // Normalize the cell constant to match select options format
+  float cell_constant = parse_number<float>(cell_constant_str).value_or(0.0f);
+  std::string normalized_value;
+  if (std::abs(cell_constant - 0.1f) < 0.01f) {
+    normalized_value = "0.1";
+  } else if (std::abs(cell_constant - 1.0f) < 0.01f) {
+    normalized_value = "1.0";
+  } else if (std::abs(cell_constant - 10.0f) < 0.01f) {
+    normalized_value = "10.0";
+  } else {
+    ESP_LOGW(TAG, "[EC] Unknown cell constant value: %s", cell_constant_str.c_str());
+    return;
   }
-  ESP_LOGI(TAG, "[EC] Cell Constant: %s", cell_constant_str.c_str());
+
+  if (this->cell_constant_select_) {
+    this->cell_constant_select_->publish_state(normalized_value);
+  }
+  ESP_LOGI(TAG, "[EC] Cell Constant: %s (normalized to %s)", cell_constant_str.c_str(), normalized_value.c_str());
 }
 
 void RTDSensor::setup() {
