@@ -92,53 +92,19 @@ class PHSensor : public EZOSensor {
 class ECSensor : public EZOSensor {
  public:
   void setup() override;
-  void update() override;
   void dump_config() override;
-
-  void set_tds_sensor(sensor::Sensor *tds_sensor) { tds_sensor_ = tds_sensor; }
-  void set_salinity_sensor(sensor::Sensor *salinity_sensor) { salinity_sensor_ = salinity_sensor; }
-  void set_relative_density_sensor(sensor::Sensor *relative_density_sensor) {
-    relative_density_sensor_ = relative_density_sensor;
-  }
-
-  void set_output_ec_enabled(bool enabled) { output_ec_enabled_ = enabled; }
-  void set_output_tds_enabled(bool enabled) { output_tds_enabled_ = enabled; }
-  void set_output_salinity_enabled(bool enabled) { output_salinity_enabled_ = enabled; }
-  void set_output_relative_density_enabled(bool enabled) { output_rd_enabled_ = enabled; }
 
   void add_cell_constant_callback(std::function<void(float)> &&callback) {
     cell_constant_callback_.add(std::move(callback));
   }
-  void add_output_params_callback(std::function<void(bool, bool, bool, bool)> &&callback) {
-    output_params_callback_.add(std::move(callback));
-  }
-
   // EC-specific calibration methods
   void set_calibration_point_dry();
-
-  void set_tds_conversion_factor_number(number::Number *tds_conversion_factor_number) {
-    tds_conversion_factor_number_ = tds_conversion_factor_number;
-  }
 
  protected:
   void handle_custom_response_(const std::string &response) override;
   void parse_cell_constant_response_(const std::string &response);
-  void parse_output_params_response_(const std::string &response);
-  void parse_multi_value_response_(const std::string &response);
-  void parse_tds_conversion_factor_response_(const std::string &response);
-
-  sensor::Sensor *tds_sensor_{nullptr};
-  sensor::Sensor *salinity_sensor_{nullptr};
-  sensor::Sensor *relative_density_sensor_{nullptr};
-  number::Number *tds_conversion_factor_number_{nullptr};
-
-  bool output_ec_enabled_{true};
-  bool output_tds_enabled_{false};
-  bool output_salinity_enabled_{false};
-  bool output_rd_enabled_{false};
 
   CallbackManager<void(float)> cell_constant_callback_{};
-  CallbackManager<void(bool, bool, bool, bool)> output_params_callback_{};
 };
 
 class RTDSensor : public EZOSensor {

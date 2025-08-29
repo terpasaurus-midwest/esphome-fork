@@ -167,26 +167,6 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
-                cv.Optional(CONF_TDS): sensor.sensor_schema(
-                    unit_of_measurement="ppm",
-                    accuracy_decimals=0,
-                    state_class=STATE_CLASS_MEASUREMENT,
-                    icon="mdi:water",
-                ),
-                cv.Optional(CONF_SALINITY): sensor.sensor_schema(
-                    unit_of_measurement="ppt",
-                    accuracy_decimals=2,
-                    state_class=STATE_CLASS_MEASUREMENT,
-                    icon="mdi:shaker",
-                ),
-                cv.Optional(CONF_RELATIVE_DENSITY): sensor.sensor_schema(
-                    accuracy_decimals=3,
-                    state_class=STATE_CLASS_MEASUREMENT,
-                    icon="mdi:scale",
-                ),
-                cv.Optional(
-                    CONF_TDS_CONVERSION_FACTOR
-                ): _tds_conversion_factor_number_schema(),
             }
         )
         .extend(cv.polling_component_schema("60s"))
@@ -288,28 +268,7 @@ async def to_code(config):
             cg.add(var.set_asymmetry_potential_sensor(asymmetry_potential_sensor))
 
     elif sensor_type == "ec":
-        if tds_config := config.get(CONF_TDS):
-            tds_sensor = await sensor.new_sensor(tds_config)
-            cg.add(var.set_tds_sensor(tds_sensor))
-
-        if salinity_config := config.get(CONF_SALINITY):
-            salinity_sensor = await sensor.new_sensor(salinity_config)
-            cg.add(var.set_salinity_sensor(salinity_sensor))
-
-        if relative_density_config := config.get(CONF_RELATIVE_DENSITY):
-            relative_density_sensor = await sensor.new_sensor(relative_density_config)
-            cg.add(var.set_relative_density_sensor(relative_density_sensor))
-
-        if tds_cf_config := config.get(CONF_TDS_CONVERSION_FACTOR):
-            tds_cf_number = await number.new_number(
-                tds_cf_config,
-                min_value=0.01,
-                max_value=1.0,
-                step=0.01,
-            )
-            await cg.register_component(tds_cf_number, tds_cf_config)
-            cg.add(tds_cf_number.set_ec_sensor(var))
-            cg.add(var.set_tds_conversion_factor_number(tds_cf_number))
+        pass
 
     elif sensor_type == "rtd":
         pass
