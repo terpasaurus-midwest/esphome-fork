@@ -58,7 +58,7 @@ void EZOSensor::update() {
     return;
   }
 
-  this->get_state();
+  this->send_compensated_read_();
 
   // Send STATUS command periodically to update voltage and reset reason (only if sensors configured)
   if (this->voltage_sensor_ || this->reset_reason_sensor_) {
@@ -77,6 +77,18 @@ void EZOSensor::update() {
 }
 
 void EZOSensor::loop() {
+  // Check for calibration mode changes
+  if (this->calibration_mode_switch_ != nullptr) {
+    bool current_cal_mode_state = this->calibration_mode_switch_->state;
+    if (current_cal_mode_state && !this->last_calibration_mode_state_) {
+      // Calibration mode was just turned ON
+      ESP_LOGI(TAG, "Calibration mode ON. Clearing queue and setting temperature compensation to 25.0°C");
+      this->commands_.clear();
+      this->add_command_("T,25.0", ezo::EzoCommandType::EZO_T, 300);
+    }
+    this->last_calibration_mode_state_ = current_cal_mode_state;
+  }
+
   // Check for power state changes and clear queue if powered off
   bool current_power_state = this->is_circuit_powered_();
   if (current_power_state != this->last_power_state_) {
@@ -341,12 +353,34 @@ void ECSensor::setup() {
   EZOSensor::setup();  // Call parent setup - handles all standard EZO functionality
 }
 
-void ECSensor::dump_config() { this->dump_config_base_("EC"); }
+void ECSensor::update() {
+  // Call parent update first
+  EZOSensor::update();
+
+  // Also query the internal temperature compensation value if a sensor is configured
+  if (this->temperature_compensation_sensor_) {
+    this->send_custom("T,?");
+  }
+}
+
+void ECSensor::dump_config() {
+  this->dump_config_base_("EC");
+  if (this->temperature_compensation_sensor_) {
+    LOG_SENSOR("", "Temperature Compensation", this->temperature_compensation_sensor_);
+  }
+}
 
 void ECSensor::set_calibration_point_dry() { this->add_command_("Cal,dry", ezo::EzoCommandType::EZO_CUSTOM, 600); }
 
 void ECSensor::handle_custom_response_(const std::string &response) {
   ESP_LOGI(TAG, "[EC] Custom response: '%s'", response.c_str());
+
+  // Handle temperature compensation response "?T,19.5"
+  const std::string temp_prefix = "?T,";
+  if (response.rfind(temp_prefix, 0) == 0) {
+    this->parse_temperature_compensation_response_(response);
+    return;
+  }
 
   // Check for STATUS response first - don't process further if it's a STATUS
   if (response.rfind("?STATUS,", 0) == 0) {
@@ -369,6 +403,17 @@ void ECSensor::handle_custom_response_(const std::string &response) {
 
   // Try common responses for any other standard EZO responses
   this->handle_common_responses_(response);
+}
+
+void ECSensor::parse_temperature_compensation_response_(const std::string &response) {
+  const std::string temp_prefix = "?T,";
+  std::string temp_str = response.substr(temp_prefix.size());
+  float temperature = parse_number<float>(temp_str).value_or(0.0f);
+
+  if (this->temperature_compensation_sensor_) {
+    this->temperature_compensation_sensor_->publish_state(temperature);
+  }
+  ESP_LOGI(TAG, "[EC] Temperature Compensation: %.2f°C", temperature);
 }
 
 void ECSensor::parse_cell_constant_response_(const std::string &response) {
@@ -397,17 +442,17 @@ void RTDSensor::check_temperature_change_(float new_temp) {
   }
 
   // If this is the first reading, store it and trigger callback
-  if (std::isnan(this->last_temp_compensation_value_)) {
-    this->last_temp_compensation_value_ = new_temp;
+  if (std::isnan(this->last_known_temperature_)) {
+    this->last_known_temperature_ = new_temp;
     this->temperature_change_callback_.call(new_temp);
     ESP_LOGI(TAG, "[RTD] Initial temperature compensation: %.2f°C", new_temp);
     return;
   }
 
   // Check if temperature changed by at least the threshold
-  float temp_diff = std::abs(new_temp - this->last_temp_compensation_value_);
+  float temp_diff = std::abs(new_temp - this->last_known_temperature_);
   if (temp_diff >= TEMP_CHANGE_THRESHOLD) {
-    this->last_temp_compensation_value_ = new_temp;
+    this->last_known_temperature_ = new_temp;
     this->temperature_change_callback_.call(new_temp);
     ESP_LOGI(TAG, "[RTD] Temperature compensation update: %.2f°C (change: %.3f°C)", new_temp, temp_diff);
   }
@@ -503,6 +548,28 @@ void EZOSensor::reinitialize() {
     this->send_custom("STATUS");
     this->get_device_information();
   }
+}
+
+void EZOSensor::send_compensated_read_() {
+  std::string command = "R";  // Default to a normal read
+
+  bool calibration_mode = this->calibration_mode_switch_ != nullptr && this->calibration_mode_switch_->state;
+  bool temp_comp_enabled = this->temp_compensation_switch_ != nullptr && this->temp_compensation_switch_->state;
+
+  if (calibration_mode) {
+    // During calibration, we only send standard "R" commands.
+    // The temperature is set once when calibration mode is enabled.
+    command = "R";
+  } else if (temp_comp_enabled && this->rtd_sensor_ != nullptr &&
+             !std::isnan(this->rtd_sensor_->last_known_temperature_)) {
+    // If temp comp is on and we have a valid temperature, use it
+    char temp_str[16];
+    snprintf(temp_str, sizeof(temp_str), "%.2f", this->rtd_sensor_->last_known_temperature_);
+    command = "RT," + std::string(temp_str);
+  }
+
+  // Add the command to the queue
+  this->add_command_(command, ezo::EzoCommandType::EZO_READ, 900);
 }
 
 void EZOSensor::update_diagnostic_sensors_() {

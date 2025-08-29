@@ -12,6 +12,9 @@
 namespace esphome {
 namespace ezo_types {
 
+// Forward declarations
+class RTDSensor;
+
 class EZOSensor : public ezo::EZOSensor {
  public:
   void setup() override;
@@ -26,6 +29,9 @@ class EZOSensor : public ezo::EZOSensor {
     firmware_version_sensor_ = firmware_version_sensor;
   }
   void set_power_control_switch(switch_::Switch *power_switch) { power_control_switch_ = power_switch; }
+  void set_rtd_sensor(RTDSensor *rtd_sensor) { rtd_sensor_ = rtd_sensor; }
+  void set_temp_compensation_switch(switch_::Switch *sw) { temp_compensation_switch_ = sw; }
+  void set_calibration_mode_switch(switch_::Switch *sw) { calibration_mode_switch_ = sw; }
 
   // Diagnostic sensors
   void set_current_command_sensor(text_sensor::TextSensor *current_command_sensor) {
@@ -61,11 +67,18 @@ class EZOSensor : public ezo::EZOSensor {
   bool is_circuit_powered_() const;
   void reinitialize();
   void update_diagnostic_sensors_();
+  void send_compensated_read_();
 
   sensor::Sensor *voltage_sensor_{nullptr};
   text_sensor::TextSensor *reset_reason_sensor_{nullptr};
   text_sensor::TextSensor *firmware_version_sensor_{nullptr};
   switch_::Switch *power_control_switch_{nullptr};
+  RTDSensor *rtd_sensor_{nullptr};
+  switch_::Switch *temp_compensation_switch_{nullptr};
+  switch_::Switch *calibration_mode_switch_{nullptr};
+
+  // State tracking
+  bool last_calibration_mode_state_{false};
 
   // Diagnostic sensors
   text_sensor::TextSensor *current_command_sensor_{nullptr};
@@ -125,10 +138,14 @@ class PHSensor : public EZOSensor {
 class ECSensor : public EZOSensor {
  public:
   void setup() override;
+  void update() override;
   void dump_config() override;
 
   void add_cell_constant_callback(std::function<void(float)> &&callback) {
     cell_constant_callback_.add(std::move(callback));
+  }
+  void set_temperature_compensation_sensor(sensor::Sensor *temperature_compensation_sensor) {
+    this->temperature_compensation_sensor_ = temperature_compensation_sensor;
   }
   // EC-specific calibration methods
   void set_calibration_point_dry();
@@ -136,8 +153,10 @@ class ECSensor : public EZOSensor {
  protected:
   void handle_custom_response_(const std::string &response) override;
   void parse_cell_constant_response_(const std::string &response);
+  void parse_temperature_compensation_response_(const std::string &response);
 
   CallbackManager<void(float)> cell_constant_callback_{};
+  sensor::Sensor *temperature_compensation_sensor_{nullptr};
 };
 
 class RTDSensor : public EZOSensor {
@@ -165,7 +184,10 @@ class RTDSensor : public EZOSensor {
   CallbackManager<void(bool, int)> datalogger_callback_{};
   CallbackManager<void(float)> temperature_change_callback_{};
 
-  float last_temp_compensation_value_{NAN};
+ public:
+  float last_known_temperature_{NAN};
+
+ protected:
   static constexpr float TEMP_CHANGE_THRESHOLD = 0.01f;
 };
 

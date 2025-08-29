@@ -70,6 +70,9 @@ sensor:
     update_interval: 5s
     accuracy_decimals: 3
     power_control_switch: ph_enable
+    rtd_sensor: rtd_sensor
+    temp_compensation_switch: ph_temp_comp_enable
+    calibration_mode_switch: ph_cal_mode_enable
     web_server:
       sorting_group_id: ph_circuit
     voltage:
@@ -128,6 +131,9 @@ sensor:
     address: 100
     update_interval: 5s
     power_control_switch: ec_enable
+    rtd_sensor: rtd_sensor
+    temp_compensation_switch: ec_temp_comp_enable
+    calibration_mode_switch: ec_cal_mode_enable
     web_server:
       sorting_group_id: ec_circuit
     voltage:
@@ -140,6 +146,10 @@ sensor:
         sorting_group_id: ec_circuit
     firmware_version:
       name: "EC Firmware Version"
+      web_server:
+        sorting_group_id: ec_circuit
+    temperature_compensation:
+      name: "EC Temperature Compensation"
       web_server:
         sorting_group_id: ec_circuit
     current_command:
@@ -410,3 +420,37 @@ switch:
     web_server:
       sorting_group_id: rtd_circuit
     restore_mode: RESTORE_DEFAULT_ON
+
+  # === Temperature Compensation Control ===
+  - platform: template
+    name: "pH Temperature Compensation"
+    id: ph_temp_comp_enable
+    optimistic: true
+    web_server:
+      sorting_group_id: ph_circuit
+    restore_mode: RESTORE_DEFAULT_OFF
+
+  - platform: template
+    name: "EC Temperature Compensation"
+    id: ec_temp_comp_enable
+    optimistic: true
+    web_server:
+      sorting_group_id: ec_circuit
+    restore_mode: RESTORE_DEFAULT_OFF
+
+  # === Calibration Mode Control ===
+  - platform: template
+    name: "pH Calibration Mode"
+    id: ph_cal_mode_enable
+    optimistic: true
+    web_server:
+      sorting_group_id: ph_circuit
+    restore_mode: RESTORE_DEFAULT_OFF
+
+  - platform: template
+    name: "EC Calibration Mode"
+    id: ec_cal_mode_enable
+    optimistic: true
+    web_server:
+      sorting_group_id: ec_circuit
+    restore_mode: RESTORE_DEFAULT_OFF

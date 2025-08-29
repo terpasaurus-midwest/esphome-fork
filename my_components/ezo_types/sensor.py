@@ -39,6 +39,9 @@ CONF_CURRENT_COMMAND = "current_command"
 CONF_NEXT_COMMAND = "next_command"
 CONF_LAST_COMMAND = "last_command"
 CONF_QUEUE_SIZE = "queue_size"
+CONF_RTD_SENSOR = "rtd_sensor"
+CONF_TEMP_COMPENSATION_SWITCH = "temp_compensation_switch"
+CONF_CALIBRATION_MODE_SWITCH = "calibration_mode_switch"
 
 
 ezo_types_ns = cg.esphome_ns.namespace("ezo_types")
@@ -160,6 +163,9 @@ CONFIG_SCHEMA = cv.typed_schema(
         .extend(
             {
                 cv.Optional(CONF_POWER_CONTROL_SWITCH): cv.use_id(switch.Switch),
+                cv.Optional(CONF_RTD_SENSOR): cv.use_id(RTDSensor),
+                cv.Optional(CONF_TEMP_COMPENSATION_SWITCH): cv.use_id(switch.Switch),
+                cv.Optional(CONF_CALIBRATION_MODE_SWITCH): cv.use_id(switch.Switch),
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
@@ -198,6 +204,9 @@ CONFIG_SCHEMA = cv.typed_schema(
         .extend(
             {
                 cv.Optional(CONF_POWER_CONTROL_SWITCH): cv.use_id(switch.Switch),
+                cv.Optional(CONF_RTD_SENSOR): cv.use_id(RTDSensor),
+                cv.Optional(CONF_TEMP_COMPENSATION_SWITCH): cv.use_id(switch.Switch),
+                cv.Optional(CONF_CALIBRATION_MODE_SWITCH): cv.use_id(switch.Switch),
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
@@ -205,6 +214,9 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(CONF_NEXT_COMMAND): _next_command_schema(),
                 cv.Optional(CONF_LAST_COMMAND): _last_command_schema(),
                 cv.Optional(CONF_QUEUE_SIZE): _queue_size_schema(),
+                cv.Optional(
+                    CONF_TEMPERATURE_COMPENSATION
+                ): _temperature_compensation_sensor_schema(),
             }
         )
         .extend(cv.polling_component_schema("60s"))
@@ -220,6 +232,9 @@ CONFIG_SCHEMA = cv.typed_schema(
         .extend(
             {
                 cv.Optional(CONF_POWER_CONTROL_SWITCH): cv.use_id(switch.Switch),
+                cv.Optional(CONF_RTD_SENSOR): cv.use_id(RTDSensor),
+                cv.Optional(CONF_TEMP_COMPENSATION_SWITCH): cv.use_id(switch.Switch),
+                cv.Optional(CONF_CALIBRATION_MODE_SWITCH): cv.use_id(switch.Switch),
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
@@ -242,6 +257,9 @@ CONFIG_SCHEMA = cv.typed_schema(
         .extend(
             {
                 cv.Optional(CONF_POWER_CONTROL_SWITCH): cv.use_id(switch.Switch),
+                cv.Optional(CONF_RTD_SENSOR): cv.use_id(RTDSensor),
+                cv.Optional(CONF_TEMP_COMPENSATION_SWITCH): cv.use_id(switch.Switch),
+                cv.Optional(CONF_CALIBRATION_MODE_SWITCH): cv.use_id(switch.Switch),
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
@@ -305,6 +323,20 @@ async def setup_atlas_sensor_base(var, config):
     if power_control_switch_config := config.get(CONF_POWER_CONTROL_SWITCH):
         power_switch = await cg.get_variable(power_control_switch_config)
         cg.add(var.set_power_control_switch(power_switch))
+
+    if rtd_sensor_config := config.get(CONF_RTD_SENSOR):
+        rtd_sensor = await cg.get_variable(rtd_sensor_config)
+        cg.add(var.set_rtd_sensor(rtd_sensor))
+
+    if temp_compensation_switch_config := config.get(CONF_TEMP_COMPENSATION_SWITCH):
+        temp_compensation_switch = await cg.get_variable(
+            temp_compensation_switch_config
+        )
+        cg.add(var.set_temp_compensation_switch(temp_compensation_switch))
+
+    if calibration_mode_switch_config := config.get(CONF_CALIBRATION_MODE_SWITCH):
+        calibration_mode_switch = await cg.get_variable(calibration_mode_switch_config)
+        cg.add(var.set_calibration_mode_switch(calibration_mode_switch))
 
 
 async def to_code(config):
