@@ -104,6 +104,22 @@ sensor:
       name: "pH Asymmetry Potential"
       web_server:
         sorting_group_id: ph_circuit
+    current_command:
+      name: "pH Current Command"
+      web_server:
+        sorting_group_id: ph_circuit
+    next_command:
+      name: "pH Next Command"
+      web_server:
+        sorting_group_id: ph_circuit
+    last_command:
+      name: "pH Last Command"
+      web_server:
+        sorting_group_id: ph_circuit
+    queue_size:
+      name: "pH Queue Size"
+      web_server:
+        sorting_group_id: ph_circuit
 
   - platform: ezo_types
     type: ec
@@ -124,6 +140,22 @@ sensor:
         sorting_group_id: ec_circuit
     firmware_version:
       name: "EC Firmware Version"
+      web_server:
+        sorting_group_id: ec_circuit
+    current_command:
+      name: "EC Current Command"
+      web_server:
+        sorting_group_id: ec_circuit
+    next_command:
+      name: "EC Next Command"
+      web_server:
+        sorting_group_id: ec_circuit
+    last_command:
+      name: "EC Last Command"
+      web_server:
+        sorting_group_id: ec_circuit
+    queue_size:
+      name: "EC Queue Size"
       web_server:
         sorting_group_id: ec_circuit
 
@@ -148,6 +180,22 @@ sensor:
       name: "RTD Firmware Version"
       web_server:
         sorting_group_id: rtd_circuit
+    current_command:
+      name: "RTD Current Command"
+      web_server:
+        sorting_group_id: rtd_circuit
+    next_command:
+      name: "RTD Next Command"
+      web_server:
+        sorting_group_id: rtd_circuit
+    last_command:
+      name: "RTD Last Command"
+      web_server:
+        sorting_group_id: rtd_circuit
+    queue_size:
+      name: "RTD Queue Size"
+      web_server:
+        sorting_group_id: rtd_circuit
 
   - platform: ezo_types
     type: orp
@@ -168,6 +216,22 @@ sensor:
         sorting_group_id: orp_circuit
     firmware_version:
       name: "ORP Firmware Version"
+      web_server:
+        sorting_group_id: orp_circuit
+    current_command:
+      name: "ORP Current Command"
+      web_server:
+        sorting_group_id: orp_circuit
+    next_command:
+      name: "ORP Next Command"
+      web_server:
+        sorting_group_id: orp_circuit
+    last_command:
+      name: "ORP Last Command"
+      web_server:
+        sorting_group_id: orp_circuit
+    queue_size:
+      name: "ORP Queue Size"
       web_server:
         sorting_group_id: orp_circuit
 
@@ -289,6 +353,10 @@ button:
       sorting_group_id: orp_circuit
     on_press:
       - lambda: 'id(orp_sensor).clear_calibration();'
+
+  # === System Control ===
+  - platform: restart
+    name: "Restart Device"
 
 number:
 

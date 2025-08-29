@@ -16,6 +16,7 @@ class EZOSensor : public ezo::EZOSensor {
  public:
   void setup() override;
   void update() override;
+  void loop() override;
 
   void set_voltage_sensor(sensor::Sensor *voltage_sensor) { voltage_sensor_ = voltage_sensor; }
   void set_reset_reason_sensor(text_sensor::TextSensor *reset_reason_sensor) {
@@ -25,6 +26,18 @@ class EZOSensor : public ezo::EZOSensor {
     firmware_version_sensor_ = firmware_version_sensor;
   }
   void set_power_control_switch(switch_::Switch *power_switch) { power_control_switch_ = power_switch; }
+
+  // Diagnostic sensors
+  void set_current_command_sensor(text_sensor::TextSensor *current_command_sensor) {
+    current_command_sensor_ = current_command_sensor;
+  }
+  void set_next_command_sensor(text_sensor::TextSensor *next_command_sensor) {
+    next_command_sensor_ = next_command_sensor;
+  }
+  void set_last_command_sensor(text_sensor::TextSensor *last_command_sensor) {
+    last_command_sensor_ = last_command_sensor;
+  }
+  void set_queue_size_sensor(sensor::Sensor *queue_size_sensor) { queue_size_sensor_ = queue_size_sensor; }
 
   // Calibration methods
   void factory_reset();
@@ -47,15 +60,35 @@ class EZOSensor : public ezo::EZOSensor {
   virtual void handle_custom_response_(const std::string &response) = 0;
   bool is_circuit_powered_() const;
   void reinitialize();
+  void update_diagnostic_sensors_();
 
   sensor::Sensor *voltage_sensor_{nullptr};
   text_sensor::TextSensor *reset_reason_sensor_{nullptr};
   text_sensor::TextSensor *firmware_version_sensor_{nullptr};
   switch_::Switch *power_control_switch_{nullptr};
 
+  // Diagnostic sensors
+  text_sensor::TextSensor *current_command_sensor_{nullptr};
+  text_sensor::TextSensor *next_command_sensor_{nullptr};
+  text_sensor::TextSensor *last_command_sensor_{nullptr};
+  sensor::Sensor *queue_size_sensor_{nullptr};
+
   // Switch control state
   bool temp_compensation_enabled_{false};
   bool calibration_mode_enabled_{false};
+  bool last_power_state_{true};
+
+  // Power-on delay to prevent failed I2C commands
+  uint32_t power_on_time_{0};
+  bool initialization_pending_{false};
+  static constexpr uint32_t POWER_ON_DELAY_MS = 2000;
+
+  // Diagnostic state caching to prevent spam
+  std::string last_current_command_{""};
+  std::string last_next_command_{""};
+  std::string last_completed_command_{""};
+  std::string last_last_command_{""};
+  size_t last_queue_size_{SIZE_MAX};
 };
 
 class PHSensor : public EZOSensor {

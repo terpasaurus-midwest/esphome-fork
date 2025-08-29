@@ -35,6 +35,10 @@ CONF_RELATIVE_DENSITY = "relative_density"
 CONF_ACID_SLOPE_QUALITY = "acid_slope_quality"
 CONF_ALKALINE_SLOPE_QUALITY = "alkaline_slope_quality"
 CONF_ASYMMETRY_POTENTIAL = "asymmetry_potential"
+CONF_CURRENT_COMMAND = "current_command"
+CONF_NEXT_COMMAND = "next_command"
+CONF_LAST_COMMAND = "last_command"
+CONF_QUEUE_SIZE = "queue_size"
 
 
 ezo_types_ns = cg.esphome_ns.namespace("ezo_types")
@@ -67,6 +71,32 @@ def _reset_reason_schema():
 def _firmware_version_schema():
     return text_sensor.text_sensor_schema(
         icon="mdi:chip",
+    )
+
+
+def _current_command_schema():
+    return text_sensor.text_sensor_schema(
+        icon="mdi:console-line",
+    )
+
+
+def _next_command_schema():
+    return text_sensor.text_sensor_schema(
+        icon="mdi:console-network",
+    )
+
+
+def _last_command_schema():
+    return text_sensor.text_sensor_schema(
+        icon="mdi:history",
+    )
+
+
+def _queue_size_schema():
+    return sensor.sensor_schema(
+        state_class=STATE_CLASS_MEASUREMENT,
+        accuracy_decimals=0,
+        icon="mdi:counter",
     )
 
 
@@ -133,6 +163,10 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
+                cv.Optional(CONF_CURRENT_COMMAND): _current_command_schema(),
+                cv.Optional(CONF_NEXT_COMMAND): _next_command_schema(),
+                cv.Optional(CONF_LAST_COMMAND): _last_command_schema(),
+                cv.Optional(CONF_QUEUE_SIZE): _queue_size_schema(),
                 cv.Optional(
                     CONF_TEMPERATURE_COMPENSATION
                 ): _temperature_compensation_sensor_schema(),
@@ -167,6 +201,10 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
+                cv.Optional(CONF_CURRENT_COMMAND): _current_command_schema(),
+                cv.Optional(CONF_NEXT_COMMAND): _next_command_schema(),
+                cv.Optional(CONF_LAST_COMMAND): _last_command_schema(),
+                cv.Optional(CONF_QUEUE_SIZE): _queue_size_schema(),
             }
         )
         .extend(cv.polling_component_schema("60s"))
@@ -185,6 +223,10 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
+                cv.Optional(CONF_CURRENT_COMMAND): _current_command_schema(),
+                cv.Optional(CONF_NEXT_COMMAND): _next_command_schema(),
+                cv.Optional(CONF_LAST_COMMAND): _last_command_schema(),
+                cv.Optional(CONF_QUEUE_SIZE): _queue_size_schema(),
             }
         )
         .extend(cv.polling_component_schema("60s"))
@@ -203,6 +245,10 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
+                cv.Optional(CONF_CURRENT_COMMAND): _current_command_schema(),
+                cv.Optional(CONF_NEXT_COMMAND): _next_command_schema(),
+                cv.Optional(CONF_LAST_COMMAND): _last_command_schema(),
+                cv.Optional(CONF_QUEUE_SIZE): _queue_size_schema(),
             }
         )
         .extend(cv.polling_component_schema("60s"))
@@ -231,6 +277,24 @@ async def setup_atlas_sensor_base(var, config):
             firmware_version_config
         )
         cg.add(var.set_firmware_version_sensor(firmware_version_sensor))
+
+    if current_command_config := config.get(CONF_CURRENT_COMMAND):
+        current_command_sensor = await text_sensor.new_text_sensor(
+            current_command_config
+        )
+        cg.add(var.set_current_command_sensor(current_command_sensor))
+
+    if next_command_config := config.get(CONF_NEXT_COMMAND):
+        next_command_sensor = await text_sensor.new_text_sensor(next_command_config)
+        cg.add(var.set_next_command_sensor(next_command_sensor))
+
+    if last_command_config := config.get(CONF_LAST_COMMAND):
+        last_command_sensor = await text_sensor.new_text_sensor(last_command_config)
+        cg.add(var.set_last_command_sensor(last_command_sensor))
+
+    if queue_size_config := config.get(CONF_QUEUE_SIZE):
+        queue_size_sensor = await sensor.new_sensor(queue_size_config)
+        cg.add(var.set_queue_size_sensor(queue_size_sensor))
 
     if temperature_compensation_config := config.get(CONF_TEMPERATURE_COMPENSATION):
         temperature_compensation_sensor = await sensor.new_sensor(

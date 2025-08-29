@@ -29,7 +29,36 @@ void EZOSensor::update() {
     return;
   }
 
-  ezo::EZOSensor::update();
+  // Implement the parent's read command logic with power control
+  // This replaces ezo::EZOSensor::update() to prevent power control bypass
+
+  // Check if a read is in there already and if not insert one in the second position
+  if (!this->commands_.empty() && this->commands_.front()->command_type != ezo::EzoCommandType::EZO_READ &&
+      this->commands_.size() > 1) {
+    bool found = false;
+
+    for (auto &i : this->commands_) {
+      if (i->command_type == ezo::EzoCommandType::EZO_READ) {
+        found = true;
+        break;
+      }
+    }
+
+    if (!found) {
+      std::unique_ptr<ezo::EzoCommand> ezo_command(new ezo::EzoCommand);
+      ezo_command->command = "R";
+      ezo_command->command_type = ezo::EzoCommandType::EZO_READ;
+      ezo_command->delay_ms = 900;
+
+      auto it = this->commands_.begin();
+      ++it;
+      this->commands_.insert(it, std::move(ezo_command));
+    }
+
+    return;
+  }
+
+  this->get_state();
 
   // Send STATUS command periodically to update voltage and reset reason (only if sensors configured)
   if (this->voltage_sensor_ || this->reset_reason_sensor_) {
@@ -42,6 +71,66 @@ void EZOSensor::update() {
     device_info_counter = 0;
     this->get_device_information();
   }
+
+  // Update diagnostic sensors
+  this->update_diagnostic_sensors_();
+}
+
+void EZOSensor::loop() {
+  // Check for power state changes and clear queue if powered off
+  bool current_power_state = this->is_circuit_powered_();
+  if (current_power_state != this->last_power_state_) {
+    if (!current_power_state) {
+      // Power turned OFF - clear the command queue
+      ESP_LOGI(TAG, "Circuit powered off, clearing %zu commands from queue", this->commands_.size());
+      this->commands_.clear();
+      this->initialization_pending_ = false;
+    } else {
+      // Power turned ON - start delay timer
+      ESP_LOGI(TAG, "Circuit powered on, starting 2-second warm-up delay");
+      this->power_on_time_ = millis();
+      this->initialization_pending_ = true;
+    }
+    this->last_power_state_ = current_power_state;
+  }
+
+  // Only process commands if circuit is powered
+  if (!current_power_state) {
+    this->update_diagnostic_sensors_();
+    return;
+  }
+
+  // Check if we're in the power-on delay period
+  if (this->initialization_pending_) {
+    uint32_t time_since_power_on = millis() - this->power_on_time_;
+    if (time_since_power_on < POWER_ON_DELAY_MS) {
+      // Still in delay period - don't process commands
+      this->update_diagnostic_sensors_();
+      return;
+    } else {
+      // Delay period finished - initialize and resume normal operation
+      ESP_LOGI(TAG, "Warm-up complete, initializing circuit");
+      this->initialization_pending_ = false;
+      this->reinitialize();
+    }
+  }
+
+  // Call parent loop to process commands and track completions
+  size_t commands_before = this->commands_.size();
+  std::string current_command_before = "";
+  if (!this->commands_.empty()) {
+    current_command_before = this->commands_.front()->command;
+  }
+
+  ezo::EZOSensor::loop();
+
+  // Check if a command was completed (queue size decreased and it was the same command)
+  if (commands_before > 0 && this->commands_.size() < commands_before && !current_command_before.empty()) {
+    this->last_completed_command_ = current_command_before;
+  }
+
+  // Update diagnostic sensors after processing
+  this->update_diagnostic_sensors_();
 }
 
 void EZOSensor::dump_config_base_(const char *sensor_type) {
@@ -402,6 +491,130 @@ void EZOSensor::reinitialize() {
   if (this->is_circuit_powered_()) {
     this->send_custom("STATUS");
     this->get_device_information();
+  }
+}
+
+void EZOSensor::update_diagnostic_sensors_() {
+  // Update queue size (only if changed)
+  if (this->queue_size_sensor_) {
+    size_t current_queue_size = this->commands_.size();
+    if (current_queue_size != this->last_queue_size_) {
+      this->queue_size_sensor_->publish_state(current_queue_size);
+      this->last_queue_size_ = current_queue_size;
+    }
+  }
+
+  // Update current command (only if changed)
+  if (this->current_command_sensor_) {
+    std::string current_cmd_info;
+
+    // Check if we're in warm-up period
+    if (this->initialization_pending_ && this->is_circuit_powered_()) {
+      uint32_t time_since_power_on = millis() - this->power_on_time_;
+      uint32_t remaining_ms = POWER_ON_DELAY_MS - time_since_power_on;
+      current_cmd_info = "warming up (" + std::to_string(remaining_ms / 1000 + 1) + "s)";
+    } else if (this->commands_.empty()) {
+      current_cmd_info = "(empty)";
+    } else {
+      auto &current_cmd = this->commands_.front();
+      current_cmd_info = current_cmd->command + " (";
+      switch (current_cmd->command_type) {
+        case ezo::EzoCommandType::EZO_READ:
+          current_cmd_info += "READ";
+          break;
+        case ezo::EzoCommandType::EZO_CUSTOM:
+          current_cmd_info += "CUSTOM";
+          break;
+        case ezo::EzoCommandType::EZO_CALIBRATION:
+          current_cmd_info += "CAL";
+          break;
+        case ezo::EzoCommandType::EZO_T:
+          current_cmd_info += "TEMP";
+          break;
+        case ezo::EzoCommandType::EZO_LED:
+          current_cmd_info += "LED";
+          break;
+        case ezo::EzoCommandType::EZO_DEVICE_INFORMATION:
+          current_cmd_info += "INFO";
+          break;
+        case ezo::EzoCommandType::EZO_SLOPE:
+          current_cmd_info += "SLOPE";
+          break;
+        case ezo::EzoCommandType::EZO_SLEEP:
+          current_cmd_info += "SLEEP";
+          break;
+        case ezo::EzoCommandType::EZO_I2C:
+          current_cmd_info += "I2C";
+          break;
+        default:
+          current_cmd_info += "UNKNOWN";
+          break;
+      }
+      current_cmd_info += ")";
+    }
+    if (current_cmd_info != this->last_current_command_) {
+      this->current_command_sensor_->publish_state(current_cmd_info);
+      this->last_current_command_ = current_cmd_info;
+    }
+  }
+
+  // Update next command (only if changed)
+  if (this->next_command_sensor_) {
+    std::string next_cmd_info;
+    if (this->commands_.size() <= 1) {
+      next_cmd_info = "(none)";
+    } else {
+      auto it = this->commands_.begin();
+      ++it;
+      auto &next_cmd = *it;
+      next_cmd_info = next_cmd->command + " (";
+      switch (next_cmd->command_type) {
+        case ezo::EzoCommandType::EZO_READ:
+          next_cmd_info += "READ";
+          break;
+        case ezo::EzoCommandType::EZO_CUSTOM:
+          next_cmd_info += "CUSTOM";
+          break;
+        case ezo::EzoCommandType::EZO_CALIBRATION:
+          next_cmd_info += "CAL";
+          break;
+        case ezo::EzoCommandType::EZO_T:
+          next_cmd_info += "TEMP";
+          break;
+        case ezo::EzoCommandType::EZO_LED:
+          next_cmd_info += "LED";
+          break;
+        case ezo::EzoCommandType::EZO_DEVICE_INFORMATION:
+          next_cmd_info += "INFO";
+          break;
+        case ezo::EzoCommandType::EZO_SLOPE:
+          next_cmd_info += "SLOPE";
+          break;
+        case ezo::EzoCommandType::EZO_SLEEP:
+          next_cmd_info += "SLEEP";
+          break;
+        case ezo::EzoCommandType::EZO_I2C:
+          next_cmd_info += "I2C";
+          break;
+        default:
+          next_cmd_info += "UNKNOWN";
+          break;
+      }
+      next_cmd_info += ")";
+    }
+    if (next_cmd_info != this->last_next_command_) {
+      this->next_command_sensor_->publish_state(next_cmd_info);
+      this->last_next_command_ = next_cmd_info;
+    }
+  }
+
+  // Update last command (only if changed)
+  if (this->last_command_sensor_) {
+    std::string last_cmd_info = this->last_completed_command_.empty() ? "(none)" : this->last_completed_command_;
+    if (last_cmd_info != this->last_last_command_) {
+      this->last_command_sensor_->publish_state(last_cmd_info);
+      this->last_last_command_ = last_cmd_info;
+    }
   }
 }
 
