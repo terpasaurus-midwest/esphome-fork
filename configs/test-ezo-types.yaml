@@ -11,6 +11,10 @@ ota:
   - platform: esphome
     password: !secret hydro_monitor_ota_key
 
+api:
+  encryption:
+    key: !secret api_encryption_key
+
 external_components:
   - source:
       type: local
@@ -132,10 +136,6 @@ sensor:
         sorting_group_id: ec_circuit
     relative_density:
       name: "Relative Density"
-      web_server:
-        sorting_group_id: ec_circuit
-    temperature_compensation:
-      name: "EC Temperature Compensation"
       web_server:
         sorting_group_id: ec_circuit
     tds_conversion_factor:

@@ -167,9 +167,6 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
-                cv.Optional(
-                    CONF_TEMPERATURE_COMPENSATION
-                ): _temperature_compensation_sensor_schema(),
                 cv.Optional(CONF_TDS): sensor.sensor_schema(
                     unit_of_measurement="ppm",
                     accuracy_decimals=0,

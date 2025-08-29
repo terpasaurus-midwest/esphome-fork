@@ -116,10 +116,6 @@ class ECSensor : public EZOSensor {
   // EC-specific calibration methods
   void set_calibration_point_dry();
 
-  void set_temperature_compensation_sensor(sensor::Sensor *temperature_compensation_sensor) {
-    temperature_compensation_sensor_ = temperature_compensation_sensor;
-  }
-
   void set_tds_conversion_factor_number(number::Number *tds_conversion_factor_number) {
     tds_conversion_factor_number_ = tds_conversion_factor_number;
   }
@@ -129,13 +125,11 @@ class ECSensor : public EZOSensor {
   void parse_cell_constant_response_(const std::string &response);
   void parse_output_params_response_(const std::string &response);
   void parse_multi_value_response_(const std::string &response);
-  void parse_temperature_compensation_response_(const std::string &response);
   void parse_tds_conversion_factor_response_(const std::string &response);
 
   sensor::Sensor *tds_sensor_{nullptr};
   sensor::Sensor *salinity_sensor_{nullptr};
   sensor::Sensor *relative_density_sensor_{nullptr};
-  sensor::Sensor *temperature_compensation_sensor_{nullptr};
   number::Number *tds_conversion_factor_number_{nullptr};
 
   bool output_ec_enabled_{true};
