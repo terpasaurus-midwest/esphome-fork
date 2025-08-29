@@ -87,6 +87,10 @@ sensor:
       name: "pH Firmware Version"
       web_server:
         sorting_group_id: ph_circuit
+    calibration_status:
+      name: "pH Calibration Status"
+      web_server:
+        sorting_group_id: ph_circuit
     temperature_compensation:
       name: "pH Temperature Compensation"
       web_server:
@@ -152,6 +156,10 @@ sensor:
       name: "EC Firmware Version"
       web_server:
         sorting_group_id: ec_circuit
+    calibration_status:
+      name: "EC Calibration Status"
+      web_server:
+        sorting_group_id: ec_circuit
     temperature_compensation:
       name: "EC Temperature Compensation"
       web_server:
@@ -194,6 +202,10 @@ sensor:
       name: "RTD Firmware Version"
       web_server:
         sorting_group_id: rtd_circuit
+    calibration_status:
+      name: "RTD Calibration Status"
+      web_server:
+        sorting_group_id: rtd_circuit
     current_command:
       name: "RTD Current Command"
       web_server:
@@ -230,6 +242,10 @@ sensor:
         sorting_group_id: orp_circuit
     firmware_version:
       name: "ORP Firmware Version"
+      web_server:
+        sorting_group_id: orp_circuit
+    calibration_status:
+      name: "ORP Calibration Status"
       web_server:
         sorting_group_id: orp_circuit
     current_command:

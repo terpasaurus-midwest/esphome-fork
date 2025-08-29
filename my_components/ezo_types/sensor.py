@@ -29,6 +29,7 @@ CONF_TYPE = "type"
 CONF_POWER_CONTROL_SWITCH = "power_control_switch"
 CONF_RESET_REASON = "reset_reason"
 CONF_FIRMWARE_VERSION = "firmware_version"
+CONF_CALIBRATION_STATUS = "calibration_status"
 CONF_TEMPERATURE_COMPENSATION = "temperature_compensation"
 CONF_TDS = "tds"
 CONF_TDS_CONVERSION_FACTOR = "tds_conversion_factor"
@@ -76,6 +77,12 @@ def _reset_reason_schema():
 def _firmware_version_schema():
     return text_sensor.text_sensor_schema(
         icon="mdi:chip",
+    )
+
+
+def _calibration_status_schema():
+    return text_sensor.text_sensor_schema(
+        icon="mdi:check-circle",
     )
 
 
@@ -171,6 +178,7 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
+                cv.Optional(CONF_CALIBRATION_STATUS): _calibration_status_schema(),
                 cv.Optional(CONF_CURRENT_COMMAND): _current_command_schema(),
                 cv.Optional(CONF_NEXT_COMMAND): _next_command_schema(),
                 cv.Optional(CONF_LAST_COMMAND): _last_command_schema(),
@@ -212,6 +220,7 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
+                cv.Optional(CONF_CALIBRATION_STATUS): _calibration_status_schema(),
                 cv.Optional(CONF_CURRENT_COMMAND): _current_command_schema(),
                 cv.Optional(CONF_NEXT_COMMAND): _next_command_schema(),
                 cv.Optional(CONF_LAST_COMMAND): _last_command_schema(),
@@ -241,6 +250,7 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
+                cv.Optional(CONF_CALIBRATION_STATUS): _calibration_status_schema(),
                 cv.Optional(CONF_CURRENT_COMMAND): _current_command_schema(),
                 cv.Optional(CONF_NEXT_COMMAND): _next_command_schema(),
                 cv.Optional(CONF_LAST_COMMAND): _last_command_schema(),
@@ -266,6 +276,7 @@ CONFIG_SCHEMA = cv.typed_schema(
                 cv.Optional(CONF_VOLTAGE): _voltage_sensor_schema(),
                 cv.Optional(CONF_RESET_REASON): _reset_reason_schema(),
                 cv.Optional(CONF_FIRMWARE_VERSION): _firmware_version_schema(),
+                cv.Optional(CONF_CALIBRATION_STATUS): _calibration_status_schema(),
                 cv.Optional(CONF_CURRENT_COMMAND): _current_command_schema(),
                 cv.Optional(CONF_NEXT_COMMAND): _next_command_schema(),
                 cv.Optional(CONF_LAST_COMMAND): _last_command_schema(),
@@ -298,6 +309,12 @@ async def setup_atlas_sensor_base(var, config):
             firmware_version_config
         )
         cg.add(var.set_firmware_version_sensor(firmware_version_sensor))
+
+    if calibration_status_config := config.get(CONF_CALIBRATION_STATUS):
+        calibration_status_sensor = await text_sensor.new_text_sensor(
+            calibration_status_config
+        )
+        cg.add(var.set_calibration_status_sensor(calibration_status_sensor))
 
     if current_command_config := config.get(CONF_CURRENT_COMMAND):
         current_command_sensor = await text_sensor.new_text_sensor(

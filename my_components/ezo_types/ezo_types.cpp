@@ -21,6 +21,7 @@ void EZOSensor::setup() {
   if (this->is_circuit_powered_()) {
     this->send_custom("STATUS");
     this->get_device_information();
+    this->request_calibration_status();
   }
 }
 
@@ -158,6 +159,9 @@ void EZOSensor::dump_config_base_(const char *sensor_type) {
   if (this->firmware_version_sensor_) {
     LOG_TEXT_SENSOR("", "Firmware Version", this->firmware_version_sensor_);
   }
+  if (this->calibration_status_sensor_) {
+    LOG_TEXT_SENSOR("", "Calibration Status", this->calibration_status_sensor_);
+  }
 }
 
 void EZOSensor::handle_common_responses_(const std::string &response) {
@@ -270,6 +274,13 @@ void PHSensor::update() {
     slope_counter = 0;
     this->get_slope();
   }
+
+  // Query calibration status periodically (every 15th update) if sensor is configured
+  static uint8_t cal_status_counter = 0;
+  if (++cal_status_counter >= 15) {
+    cal_status_counter = 0;
+    this->request_calibration_status();
+  }
 }
 
 void PHSensor::dump_config() {
@@ -295,6 +306,35 @@ void PHSensor::reinitialize() {
     this->get_slope();
     ESP_LOGI(TAG, "[PH] Requesting slope data after power-on");
   }
+}
+
+void PHSensor::parse_common_calibration_response_(const std::string &response) {
+  std::string cal_state_str = response.substr(strlen("?CAL,"));
+  int cal_state = parse_number<int>(cal_state_str).value_or(0);
+
+  std::string status_text;
+  switch (cal_state) {
+    case 0:
+      status_text = "Factory";
+      break;
+    case 1:
+      status_text = "One Point";
+      break;
+    case 2:
+      status_text = "Two Point";
+      break;
+    case 3:
+      status_text = "Three Point";
+      break;
+    default:
+      status_text = "Unknown";
+      break;
+  }
+
+  if (this->calibration_status_sensor_) {
+    this->calibration_status_sensor_->publish_state(status_text);
+  }
+  ESP_LOGI(TAG, "[PH] Calibration Status: %s (%d)", status_text.c_str(), cal_state);
 }
 
 void PHSensor::handle_custom_response_(const std::string &response) {
@@ -382,6 +422,13 @@ void ECSensor::update() {
     cell_constant_counter = 0;
     this->request_cell_constant_query();
   }
+
+  // Query calibration status periodically (every 15th update) if sensor is configured
+  static uint8_t cal_status_counter = 0;
+  if (++cal_status_counter >= 15) {
+    cal_status_counter = 0;
+    this->request_calibration_status();
+  }
 }
 
 void ECSensor::dump_config() {
@@ -453,6 +500,32 @@ void ECSensor::parse_temperature_compensation_response_(const std::string &respo
   ESP_LOGI(TAG, "[EC] Temperature Compensation: %.2f°C", temperature);
 }
 
+void ECSensor::parse_common_calibration_response_(const std::string &response) {
+  std::string cal_state_str = response.substr(strlen("?CAL,"));
+  int cal_state = parse_number<int>(cal_state_str).value_or(0);
+
+  std::string status_text;
+  switch (cal_state) {
+    case 0:
+      status_text = "Factory";
+      break;
+    case 1:
+      status_text = "Two Point";
+      break;
+    case 2:
+      status_text = "Three Point";
+      break;
+    default:
+      status_text = "Unknown";
+      break;
+  }
+
+  if (this->calibration_status_sensor_) {
+    this->calibration_status_sensor_->publish_state(status_text);
+  }
+  ESP_LOGI(TAG, "[EC] Calibration Status: %s (%d)", status_text.c_str(), cal_state);
+}
+
 void ECSensor::parse_cell_constant_response_(const std::string &response) {
   const std::string k_prefix = "?K,";
   std::string cell_constant_str = response.substr(k_prefix.size());
@@ -485,6 +558,18 @@ void RTDSensor::setup() {
   this->add_on_state_callback([this](float state) { this->check_temperature_change_(state); });
 }
 
+void RTDSensor::update() {
+  // Call parent update first
+  EZOSensor::update();
+
+  // Query calibration status periodically (every 15th update) if sensor is configured
+  static uint8_t cal_status_counter = 0;
+  if (++cal_status_counter >= 15) {
+    cal_status_counter = 0;
+    this->request_calibration_status();
+  }
+}
+
 void RTDSensor::dump_config() { this->dump_config_base_("RTD"); }
 
 void RTDSensor::check_temperature_change_(float new_temp) {
@@ -508,6 +593,29 @@ void RTDSensor::check_temperature_change_(float new_temp) {
     this->temperature_change_callback_.call(new_temp);
     ESP_LOGI(TAG, "[RTD] Temperature compensation update: %.2f°C (change: %.3f°C)", new_temp, temp_diff);
   }
+}
+
+void RTDSensor::parse_common_calibration_response_(const std::string &response) {
+  std::string cal_state_str = response.substr(strlen("?CAL,"));
+  int cal_state = parse_number<int>(cal_state_str).value_or(0);
+
+  std::string status_text;
+  switch (cal_state) {
+    case 0:
+      status_text = "Factory";
+      break;
+    case 1:
+      status_text = "User Calibrated";
+      break;
+    default:
+      status_text = "Unknown";
+      break;
+  }
+
+  if (this->calibration_status_sensor_) {
+    this->calibration_status_sensor_->publish_state(status_text);
+  }
+  ESP_LOGI(TAG, "[RTD] Calibration Status: %s (%d)", status_text.c_str(), cal_state);
 }
 
 void RTDSensor::handle_custom_response_(const std::string &response) {
@@ -548,7 +656,42 @@ void RTDSensor::parse_datalogger_response_(const std::string &response) {
   ESP_LOGI(TAG, "[RTD] Datalogger %s (interval %d s)", enabled ? "ENABLED" : "DISABLED", interval);
 }
 
+void ORPSensor::update() {
+  // Call parent update first
+  EZOSensor::update();
+
+  // Query calibration status periodically (every 15th update) if sensor is configured
+  static uint8_t cal_status_counter = 0;
+  if (++cal_status_counter >= 15) {
+    cal_status_counter = 0;
+    this->request_calibration_status();
+  }
+}
+
 void ORPSensor::dump_config() { this->dump_config_base_("ORP"); }
+
+void ORPSensor::parse_common_calibration_response_(const std::string &response) {
+  std::string cal_state_str = response.substr(strlen("?CAL,"));
+  int cal_state = parse_number<int>(cal_state_str).value_or(0);
+
+  std::string status_text;
+  switch (cal_state) {
+    case 0:
+      status_text = "Factory";
+      break;
+    case 1:
+      status_text = "User Calibrated";
+      break;
+    default:
+      status_text = "Unknown";
+      break;
+  }
+
+  if (this->calibration_status_sensor_) {
+    this->calibration_status_sensor_->publish_state(status_text);
+  }
+  ESP_LOGI(TAG, "[ORP] Calibration Status: %s (%d)", status_text.c_str(), cal_state);
+}
 
 void ORPSensor::handle_custom_response_(const std::string &response) {
   ESP_LOGI(TAG, "[ORP] Custom response: '%s'", response.c_str());
@@ -599,6 +742,14 @@ void EZOSensor::reinitialize() {
   if (this->is_circuit_powered_()) {
     this->send_custom("STATUS");
     this->get_device_information();
+    this->request_calibration_status();
+  }
+}
+
+void EZOSensor::request_calibration_status() {
+  if (this->is_circuit_powered_() && this->calibration_status_sensor_) {
+    this->add_command_("CAL,?", ezo::EzoCommandType::EZO_CUSTOM, 300);
+    ESP_LOGD(TAG, "Requesting calibration status");
   }
 }
 

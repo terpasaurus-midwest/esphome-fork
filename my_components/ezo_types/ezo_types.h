@@ -29,6 +29,9 @@ class EZOSensor : public ezo::EZOSensor {
   void set_firmware_version_sensor(text_sensor::TextSensor *firmware_version_sensor) {
     firmware_version_sensor_ = firmware_version_sensor;
   }
+  void set_calibration_status_sensor(text_sensor::TextSensor *calibration_status_sensor) {
+    calibration_status_sensor_ = calibration_status_sensor;
+  }
   void set_power_control_switch(switch_::Switch *power_switch) { power_control_switch_ = power_switch; }
   void set_rtd_sensor(RTDSensor *rtd_sensor) { rtd_sensor_ = rtd_sensor; }
   void set_temp_compensation_switch(switch_::Switch *sw) { temp_compensation_switch_ = sw; }
@@ -61,18 +64,20 @@ class EZOSensor : public ezo::EZOSensor {
   void dump_config_base_(const char *sensor_type);
   void handle_common_responses_(const std::string &response);
   void parse_common_status_response_(const std::string &response);
-  void parse_common_calibration_response_(const std::string &response);
+  virtual void parse_common_calibration_response_(const std::string &response);
   void parse_device_information_response_(const std::string &response);
 
   virtual void handle_custom_response_(const std::string &response) = 0;
   bool is_circuit_powered_() const;
   virtual void reinitialize();
+  void request_calibration_status();
   void update_diagnostic_sensors_();
   void send_compensated_read_();
 
   sensor::Sensor *voltage_sensor_{nullptr};
   text_sensor::TextSensor *reset_reason_sensor_{nullptr};
   text_sensor::TextSensor *firmware_version_sensor_{nullptr};
+  text_sensor::TextSensor *calibration_status_sensor_{nullptr};
   switch_::Switch *power_control_switch_{nullptr};
   RTDSensor *rtd_sensor_{nullptr};
   switch_::Switch *temp_compensation_switch_{nullptr};
@@ -128,6 +133,7 @@ class PHSensor : public EZOSensor {
 
  protected:
   void handle_custom_response_(const std::string &response) override;
+  void parse_common_calibration_response_(const std::string &response) override;
   void parse_temperature_compensation_response_(const std::string &response);
   void parse_slope_response_(const std::string &response);
 
@@ -159,6 +165,7 @@ class ECSensor : public EZOSensor {
 
  protected:
   void handle_custom_response_(const std::string &response) override;
+  void parse_common_calibration_response_(const std::string &response) override;
   void parse_cell_constant_response_(const std::string &response);
   void parse_temperature_compensation_response_(const std::string &response);
 
@@ -170,6 +177,7 @@ class ECSensor : public EZOSensor {
 class RTDSensor : public EZOSensor {
  public:
   void setup() override;
+  void update() override;
   void dump_config() override;
 
   void add_temp_scale_callback(std::function<void(std::string)> &&callback) {
@@ -184,6 +192,7 @@ class RTDSensor : public EZOSensor {
 
  protected:
   void handle_custom_response_(const std::string &response) override;
+  void parse_common_calibration_response_(const std::string &response) override;
   void parse_temp_scale_response_(const std::string &response);
   void parse_datalogger_response_(const std::string &response);
   void check_temperature_change_(float new_temp);
@@ -201,6 +210,7 @@ class RTDSensor : public EZOSensor {
 
 class ORPSensor : public EZOSensor {
  public:
+  void update() override;
   void dump_config() override;
 
   void add_extended_scale_callback(std::function<void(bool)> &&callback) {
@@ -209,6 +219,7 @@ class ORPSensor : public EZOSensor {
 
  protected:
   void handle_custom_response_(const std::string &response) override;
+  void parse_common_calibration_response_(const std::string &response) override;
   void parse_extended_scale_response_(const std::string &response);
 
   CallbackManager<void(bool)> extended_scale_callback_{};
